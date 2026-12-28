@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-void main() {
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   runApp(const MarketplaceApp());
 }
 
@@ -23,18 +25,21 @@ class MarketplaceApp extends StatelessWidget {
   }
 }
 
+class Product {
+  final String id;
+  final String name;
+  final String sellerName;
+  final int price;
+  final String imageUrl;
 
-  Product({
+  const Product({
     required this.id,
     required this.name,
     required this.sellerName,
     required this.price,
-    required this.imageUrl,
+    this.imageUrl = '',
   });
 }
-
-
-  
 
 class CartItem {
   final Product product;
@@ -61,7 +66,6 @@ class _MainMarketplaceScreenState extends State<MainMarketplaceScreen> {
 
   final List<CartItem> _cart = [];
 
-  // พิกัดจัดส่ง
   double? _lat;
   double? _lng;
   bool _loadingGps = false;
@@ -72,9 +76,9 @@ class _MainMarketplaceScreenState extends State<MainMarketplaceScreen> {
   final TextEditingController _productNameController = TextEditingController();
   final TextEditingController _priceController = TextEditingController();
   final TextEditingController _affiliateCodeController = TextEditingController();
-  
-String _paymentMethod = 'เงินสด';
-  
+
+  String _paymentMethod = 'เงินสด';
+
   void _addToCart(Product product) {
     setState(() {
       final existing = _cart.where((e) => e.product.id == product.id).toList();
@@ -96,37 +100,6 @@ String _paymentMethod = 'เงินสด';
     });
 
     try {
-      // เปิดใช้ส่วนนี้เมื่อติดตั้งแพ็กเกจ geolocator และ import 'package:geolocator/geolocator.dart';
-      // final serviceEnabled = await Geolocator.isLocationServiceEnabled();
-      // if (!serviceEnabled) {
-      //   setState(() {
-      //     _loadingGps = false;
-      //     _gpsStatus = 'กรุณาเปิด GPS บนเครื่องก่อน';
-      //   });
-      //   return;
-      // }
-      //
-      // var permission = await Geolocator.checkPermission();
-      // if (permission == LocationPermission.denied) {
-      //   permission = await Geolocator.requestPermission();
-      // }
-      // if (permission == LocationPermission.denied ||
-      //     permission == LocationPermission.deniedForever) {
-      //   setState(() {
-      //     _loadingGps = false;
-      //     _gpsStatus = 'GPS Failed';
-      //   });
-      //   return;
-      // }
-      //
-      // final pos = await Geolocator.getCurrentPosition();
-      // setState(() {
-      //   _lat = pos.latitude;
-      //   _lng = pos.longitude;
-      //   _loadingGps = false;
-      //   _gpsStatus = 'ปักหมุดแล้ว: $_lat, $_lng';
-      // });
-
       setState(() {
         _loadingGps = false;
         _gpsStatus = 'GPS Failed';
@@ -142,7 +115,7 @@ String _paymentMethod = 'เงินสด';
   void _addSellerProduct() {
     final seller = _sellerController.text.trim();
     final name = _productNameController.text.trim();
-    final price = double.tryParse(_priceController.text.trim());
+    final price = int.tryParse(_priceController.text.trim());
 
     if (seller.isEmpty || name.isEmpty || price == null || price <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -172,8 +145,41 @@ String _paymentMethod = 'เงินสด';
     );
   }
 
-  double get _totalPrice =>
+  int get _totalPrice =>
       _cart.fold(0, (sum, item) => sum + (item.product.price * item.quantity));
+
+  Future<void> _submitOrder() async {
+    final gpsText = (_lat != null && _lng != null) ? '$_lat, $_lng' : _gpsStatus;
+    final orderRef = FirebaseFirestore.instance.collection('orders').doc();
+
+    await orderRef.set({
+      'items': _cart
+          .map((item) => {
+                'name': item.product.name,
+                'sellerName': item.product.sellerName,
+                'price': item.product.price,
+                'quantity': item.quantity,
+              })
+          .toList(),
+      'totalPrice': _totalPrice,
+      'paymentMethod': _paymentMethod,
+      'address': _addressController.text.trim(),
+      'gps': gpsText,
+      'affiliateCode': _affiliateCodeController.text.trim(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+
+    if (!mounted) return;
+    setState(() {
+      _cart.clear();
+      _affiliateCodeController.clear();
+    });
+    Navigator.pop(context);
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const OrderHistoryScreen()),
+    );
+  }
 
   @override
   void dispose() {
@@ -181,6 +187,7 @@ String _paymentMethod = 'เงินสด';
     _sellerController.dispose();
     _productNameController.dispose();
     _priceController.dispose();
+    _affiliateCodeController.dispose();
     super.dispose();
   }
 
@@ -195,6 +202,18 @@ String _paymentMethod = 'เงินสด';
     return Scaffold(
       appBar: AppBar(
         title: const Text('อีคอมเมิร์ซหลายผู้ขาย'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.receipt_long),
+            tooltip: 'ประวัติคำสั่งซื้อ',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const OrderHistoryScreen()),
+              );
+            },
+          ),
+        ],
       ),
       body: pages[_currentIndex],
       bottomNavigationBar: NavigationBar(
@@ -230,7 +249,7 @@ String _paymentMethod = 'เงินสด';
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('฿${p.price.toStringAsFixed(0)}', style: const TextStyle(fontSize: 16)),
+                Text('฿${p.price}', style: const TextStyle(fontSize: 16)),
                 const SizedBox(width: 8),
                 FilledButton(
                   onPressed: () => _addToCart(p),
@@ -258,7 +277,7 @@ String _paymentMethod = 'เงินสด';
             (item) => Card(
               child: ListTile(
                 title: Text(item.product.name),
-                subtitle: Text('ร้าน: ${item.product.sellerName} • ฿${item.product.price.toStringAsFixed(0)}'),
+                subtitle: Text('ร้าน: ${item.product.sellerName} • ฿${item.product.price}'),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -301,6 +320,28 @@ String _paymentMethod = 'เงินสด';
                   ),
                 ),
                 const SizedBox(height: 10),
+                TextField(
+                  controller: _affiliateCodeController,
+                  decoration: const InputDecoration(
+                    labelText: 'รหัสผู้แนะนำ / Affiliate (ถ้ามี)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  value: _paymentMethod,
+                  decoration: const InputDecoration(
+                    labelText: 'วิธีชำระเงิน',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'เงินสด', child: Text('เงินสด')),
+                    DropdownMenuItem(value: 'โอนเงิน / PromptPay', child: Text('โอนเงิน / PromptPay')),
+                    DropdownMenuItem(value: 'เก็บเงินปลายทาง (COD)', child: Text('เก็บเงินปลายทาง (COD)')),
+                  ],
+                  onChanged: (v) => setState(() => _paymentMethod = v ?? 'เงินสด'),
+                ),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(child: Text(_gpsStatus)),
@@ -320,7 +361,7 @@ String _paymentMethod = 'เงินสด';
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             const Text('ยอดรวม', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-            Text('฿${_totalPrice.toStringAsFixed(0)}', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+            Text('฿$_totalPrice', style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
           ],
         ),
         const SizedBox(height: 12),
@@ -328,56 +369,25 @@ String _paymentMethod = 'เงินสด';
           onPressed: _cart.isEmpty
               ? null
               : () {
-                  final gpsText = (_lat != null && _lng != null)
-                      ? '$_lat, $_lng'
-                      : 'ไม่ได้ระบุพิกัด';
+                  final gpsText = (_lat != null && _lng != null) ? '$_lat, $_lng' : 'ไม่ได้ระบุพิกัด';
                   showDialog(
                     context: context,
                     builder: (_) => AlertDialog(
-                      title: const Text('ยืนยันคำสั่งซื้อแล้ว'),
+                      title: const Text('ยืนยันคำสั่งซื้อ'),
                       content: Text(
-                        'ยอดรวม: ฿${_totalPrice.toStringAsFixed(0)}\n'
+                        'ยอดรวม: ฿$_totalPrice\n'
+                        'ชำระเงิน: $_paymentMethod\n'
                         'ที่อยู่: ${_addressController.text.isEmpty ? "-" : _addressController.text}\n'
                         'พิกัด GPS: $gpsText',
                       ),
                       actions: [
                         TextButton(
-                          onPressed: () {
-                            setState(() =>final orderRef = FirebaseFirestore.instance.collection('orders').doc();
-await orderRef.set({
-  'items': _cart.map((item) => {
-    'name': item.product.name,
-    'price': item.product.price,
-    'quantity': item.quantity,
-  }).toList(),
-  'totalPrice': _totalPrice,
-  'address': _addressController.text,
-  'gps': _gpsStatus,
-  'address': _addressController.text,
-'gps': _gpsStatus,
-'affiliateCode': _affiliateCodeController.text.trim(),
-
-  final orderRef = FirebaseFirestore.instance.collection('orders').doc();
-await orderRef.set({
-  Navigator.push(
-  context,
-  MaterialPageRoute(builder: (context) => const OrderHistoryScreen()),
-);
-  
-  'items': _cart.map((item) => {
-    'name': item.product.name,
-    'price': item.product.price,
-    'quantity': item.quantity,
-  }).toList(),
-  'totalPrice': _totalPrice,
-  'address':
-    
-  'createdAt': FieldValue.serverTimestamp(),
-});
-
-                            Navigator.pop(context);
-                          },
-                          child: const Text('ตกลง'),
+                          onPressed: () => Navigator.pop(context),
+                          child: const Text('ยกเลิก'),
+                        ),
+                        FilledButton(
+                          onPressed: _submitOrder,
+                          child: const Text('ยืนยันและบันทึก'),
                         ),
                       ],
                     ),
@@ -415,21 +425,28 @@ await orderRef.set({
           onPressed: _addSellerProduct,
           icon: const Icon(Icons.upload),
           label: const Text('ลงขายในแอปทันที'),
-          class OrderHistoryScreen extends StatelessWidget {
+        ),
+      ],
+    );
+  }
+}
+
+class OrderHistoryScreen extends StatelessWidget {
   const OrderHistoryScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('ประวัติคำสั่งซื้อ'),
-      ),
+      appBar: AppBar(title: const Text('ประวัติคำสั่งซื้อ')),
       body: StreamBuilder<QuerySnapshot>(
         stream: FirebaseFirestore.instance
             .collection('orders')
             .orderBy('createdAt', descending: true)
             .snapshots(),
         builder: (context, snapshot) {
+          if (snapshot.hasError) {
+            return Center(child: Text('โหลดข้อมูลไม่สำเร็จ: ${snapshot.error}'));
+          }
           if (!snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -441,16 +458,17 @@ await orderRef.set({
             itemCount: docs.length,
             itemBuilder: (context, index) {
               final data = docs[index].data() as Map<String, dynamic>;
-              final items = (data['items'] as List)
-                  .map((item) =>
-                      '${item['name']} x${item['quantity']} (${item['price']} บาท)')
+              final rawItems = (data['items'] as List?) ?? [];
+              final items = rawItems
+                  .map((item) => '${item['name']} x${item['quantity']} (${item['price']} บาท)')
                   .join('\n');
               return Card(
                 margin: const EdgeInsets.all(8),
                 child: ListTile(
-                  title: Text('ยอดรวม: ${data['totalPrice']} บาท'),
+                  title: Text('ยอดรวม: ${data['totalPrice'] ?? 0} บาท • ${data['paymentMethod'] ?? '-'}'),
                   subtitle: Text(
-                      'สินค้า:\n$items\n\nที่อยู่จัดส่ง: ${data['address']}\nพิกัด: ${data['gps']}'),
+                    'สินค้า:\n$items\n\nที่อยู่จัดส่ง: ${data['address'] ?? '-'}\nพิกัด: ${data['gps'] ?? '-'}',
+                  ),
                   isThreeLine: true,
                 ),
               );
@@ -458,12 +476,6 @@ await orderRef.set({
           );
         },
       ),
-    );
-  }
-}
-
-        ),
-      ],
     );
   }
 }
