@@ -71,7 +71,8 @@ class _MainMarketplaceScreenState extends State<MainMarketplaceScreen> {
   final TextEditingController _sellerController = TextEditingController();
   final TextEditingController _productNameController = TextEditingController();
   final TextEditingController _priceController = TextEditingController();
-final TextEditingController _affiliateCodeController—
+  final TextEditingController _affiliateCodeController = TextEditingController();
+  
 String _paymentMethod = 'เงินสด';
   
   void _addToCart(Product product) {
