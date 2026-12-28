@@ -340,7 +340,19 @@ class _MainMarketplaceScreenState extends State<MainMarketplaceScreen> {
                       actions: [
                         TextButton(
                           onPressed: () {
-                            setState(() => _cart.clear());
+                            setState(() =>final orderRef = FirebaseFirestore.instance.collection('orders').doc();
+await orderRef.set({
+  'items': _cart.map((item) => {
+    'name': item.product.name,
+    'price': item.product.price,
+    'quantity': item.quantity,
+  }).toList(),
+  'totalPrice': _totalPrice,
+  'address': _addressController.text,
+  'gps': _gpsStatus,
+  'createdAt': FieldValue.serverTimestamp(),
+});
+
                             Navigator.pop(context);
                           },
                           child: const Text('ตกลง'),
