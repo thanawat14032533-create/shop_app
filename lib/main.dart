@@ -21,19 +21,18 @@ class MarketplaceApp extends StatelessWidget {
   }
 }
 
-class Product {
-  final String id;
-  final String name;
-  final String sellerName;
-  final double price;
 
   Product({
     required this.id,
     required this.name,
     required this.sellerName,
     required this.price,
+    required this.imageUrl,
   });
 }
+
+
+  
 
 class CartItem {
   final Product product;
