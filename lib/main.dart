@@ -350,6 +350,16 @@ await orderRef.set({
   'totalPrice': _totalPrice,
   'address': _addressController.text,
   'gps': _gpsStatus,
+  final orderRef = FirebaseFirestore.instance.collection('orders').doc();
+await orderRef.set({
+  'items': _cart.map((item) => {
+    'name': item.product.name,
+    'price': item.product.price,
+    'quantity': item.quantity,
+  }).toList(),
+  'totalPrice': _totalPrice,
+  'address':—
+    
   'createdAt': FieldValue.serverTimestamp(),
 });
 
