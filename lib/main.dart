@@ -71,6 +71,7 @@ class _MainMarketplaceScreenState extends State<MainMarketplaceScreen> {
   final TextEditingController _sellerController = TextEditingController();
   final TextEditingController _productNameController = TextEditingController();
   final TextEditingController _priceController = TextEditingController();
+final TextEditingController _affiliateCodeController—
 
   void _addToCart(Product product) {
     setState(() {
@@ -350,6 +351,10 @@ await orderRef.set({
   'totalPrice': _totalPrice,
   'address': _addressController.text,
   'gps': _gpsStatus,
+  'address': _addressController.text,
+'gps': _gpsStatus,
+'affiliateCode': _affiliateCodeController.text.trim(),
+
   final orderRef = FirebaseFirestore.instance.collection('orders').doc();
 await orderRef.set({
   Navigator.push(
