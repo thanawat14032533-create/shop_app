@@ -352,6 +352,11 @@ await orderRef.set({
   'gps': _gpsStatus,
   final orderRef = FirebaseFirestore.instance.collection('orders').doc();
 await orderRef.set({
+  Navigator.push(
+  context,
+  MaterialPageRoute(builder: (context) => const OrderHistoryScreen()),
+);
+  
   'items': _cart.map((item) => {
     'name': item.product.name,
     'price': item.product.price,
