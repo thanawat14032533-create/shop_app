@@ -393,6 +393,53 @@ await orderRef.set({
           onPressed: _addSellerProduct,
           icon: const Icon(Icons.upload),
           label: const Text('ลงขายในแอปทันที'),
+          class OrderHistoryScreen extends StatelessWidget {
+  const OrderHistoryScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('ประวัติคำสั่งซื้อ'),
+      ),
+      body: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection('orders')
+            .orderBy('createdAt', descending: true)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (!snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final docs = snapshot.data!.docs;
+          if (docs.isEmpty) {
+            return const Center(child: Text('ยังไม่มีรายการคำสั่งซื้อ'));
+          }
+          return ListView.builder(
+            itemCount: docs.length,
+            itemBuilder: (context, index) {
+              final data = docs[index].data() as Map<String, dynamic>;
+              final items = (data['items'] as List)
+                  .map((item) =>
+                      '${item['name']} x${item['quantity']} (${item['price']} บาท)')
+                  .join('\n');
+              return Card(
+                margin: const EdgeInsets.all(8),
+                child: ListTile(
+                  title: Text('ยอดรวม: ${data['totalPrice']} บาท'),
+                  subtitle: Text(
+                      'สินค้า:\n$items\n\nที่อยู่จัดส่ง: ${data['address']}\nพิกัด: ${data['gps']}'),
+                  isThreeLine: true,
+                ),
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
         ),
       ],
     );
