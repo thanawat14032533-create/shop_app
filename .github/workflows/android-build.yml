@@ -1,7 +1,6 @@
 name: Android Build
 
 on:
-
   workflow_dispatch:
   push:
     branches: [ main ]
@@ -11,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: .
+        working-directory: ชื่อโฟลเดอร์
     steps:
       - uses: actions/checkout@v4
 
@@ -32,4 +31,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: ชื่อโฟลเดอร์/build/app/outputs/flutter-apk/app-debug.apk
