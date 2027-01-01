@@ -8,6 +8,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: shop_app
     steps:
       - uses: actions/checkout@v4
 
@@ -22,22 +25,10 @@ jobs:
           channel: 'stable'
 
       - run: flutter clean
-      - run: flutter create --platforms=android .
       - run: flutter pub get
-      - run: |
-          if [ -f android/settings.gradle ] && ! grep -q "flutter.compileSdkVersion" android/settings.gradle; then
-            cat << 'EOF' >> android/settings.gradle
-          gradle.ext.flutter = [
-            compileSdkVersion: 35,
-            minSdkVersion: 21,
-            targetSdkVersion: 35,
-            ndkVersion: "25.1.8937393"
-          ]
-          EOF
-          fi
       - run: flutter build apk --debug
 
       - uses: actions/upload-artifact@v4
         with:
           name: app-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: shop_app/build/app/outputs/flutter-apk/app-debug.apk
