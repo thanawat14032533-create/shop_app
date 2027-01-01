@@ -90,13 +90,11 @@ class _MainMarketplaceScreenState extends State<MainMarketplaceScreen> {
   final TextEditingController _affiliateCodeController = TextEditingController();
 
   String _paymentMethod = 'เงินสด';
-  double? _lat;
-  double? _lng;
-  bool _loadingGps = false;
-  String _gpsStatus = 'ยังไม่ได้ระบุพิกัด';
 
   int get _totalPrice =>
       _cart.fold(0, (sum, item) => sum + (item.product.price * item.quantity));
+
+  int get _totalQty => _cart.fold(0, (sum, item) => sum + item.quantity);
 
   void _addToCart(Product product) {
     setState(() {
@@ -113,6 +111,17 @@ class _MainMarketplaceScreenState extends State<MainMarketplaceScreen> {
         duration: const Duration(seconds: 1),
       ),
     );
+  }
+
+  void _changeQty(int index, int delta) {
+    setState(() {
+      final next = _cart[index].quantity + delta;
+      if (next <= 0) {
+        _cart.removeAt(index);
+      } else {
+        _cart[index].quantity = next;
+      }
+    });
   }
 
   void _addSellerProduct() {
@@ -142,12 +151,14 @@ class _MainMarketplaceScreenState extends State<MainMarketplaceScreen> {
       _priceController.clear();
       _currentIndex = 0;
     });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('เพิ่มสินค้าเรียบร้อยแล้ว')),
+    );
   }
 
   Future<void> _submitOrder() async {
-    final gpsText = (_lat != null && _lng != null)
-        ? '$_lat,$_lng'
-        : _gpsStatus;
+    if (_cart.isEmpty) return;
 
     try {
       final orderRef = FirebaseFirestore.instance.collection('orders').doc();
@@ -163,7 +174,6 @@ class _MainMarketplaceScreenState extends State<MainMarketplaceScreen> {
         'totalPrice': _totalPrice,
         'paymentMethod': _paymentMethod,
         'address': _addressController.text.trim(),
-        'gps': gpsText,
         'affiliateCode': _affiliateCodeController.text.trim(),
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -172,6 +182,7 @@ class _MainMarketplaceScreenState extends State<MainMarketplaceScreen> {
       setState(() {
         _cart.clear();
         _affiliateCodeController.clear();
+        _currentIndex = 0;
       });
       Navigator.pop(context);
       Navigator.push(
@@ -187,10 +198,7 @@ class _MainMarketplaceScreenState extends State<MainMarketplaceScreen> {
   }
 
   void _showConfirmDialog() {
-    final gpsText = (_lat != null && _lng != null)
-        ? '$_lat,$_lng'
-        : _gpsStatus;
-
+    final addressText = _addressController.text.trim();
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
@@ -198,8 +206,7 @@ class _MainMarketplaceScreenState extends State<MainMarketplaceScreen> {
         content: Text(
           'ยอดรวม: ฿$_totalPrice\n'
           'วิธีชำระ: $_paymentMethod\n'
-          'ที่อยู่: ${_addressController.text.isEmpty ? "-" : _addressController.text}\n'
-          'พิกัด GPS: $gpsText',
+          'ที่อยู่: ${addressText.isEmpty ? "-" : addressText}',
         ),
         actions: [
           TextButton(
@@ -247,9 +254,4 @@ class _MainMarketplaceScreenState extends State<MainMarketplaceScreen> {
                 ),
                 const SizedBox(width: 8),
                 FilledButton(
-                  onPressed: () => _addToCart(p),
-                  child: const Text('เพิ่ม'),
-                ),
-              ],
-            ),
-          ),
+                  onPressed: () => _addToCart
